@@ -91,7 +91,21 @@ try {
   const light = await prefer('light')
   const dark = await prefer('dark')
   assert(light.every((color, i) => color !== dark[i]))
-  await button('主题模式：系统').click()
+  const theme = button('主题模式：系统')
+  const row = page.locator('.setting-row').filter({ hasText: '主题模式' })
+  const bounds = await row.boundingBox()
+  const icon = await theme.locator('svg').boundingBox()
+  const y = bounds.y + bounds.height / 2
+  for (const x of [bounds.x + 20, icon.x - 2]) {
+    await page.mouse.move(x, y)
+    assert.equal(await theme.evaluate(el => el.matches(':hover')), false)
+    await page.mouse.click(x, y)
+    assert(await theme.isVisible())
+  }
+  assert.deepEqual(await theme.boundingBox(), icon)
+  await theme.hover()
+  assert(await theme.evaluate(el => el.matches(':hover')))
+  await theme.click()
   assert.deepEqual(await colors(), light)
   await button('主题模式：浅色').click()
   await page.emulateMedia({ colorScheme: 'light' })

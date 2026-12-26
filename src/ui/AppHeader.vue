@@ -74,11 +74,13 @@ onBeforeUnmount(() => {
       </button>
       <Popover label="设置">
         <template #button><Settings2 />设置</template>
-        <button class="setting-row theme" :aria-label="`主题模式：${theme.label}`" :title="theme.label"
-                @click="themeMode = theme.next">
+        <div class="setting-row">
           主题模式
-          <component :is="theme.icon" aria-hidden="true" />
-        </button>
+          <button class="theme" :aria-label="`主题模式：${theme.label}`" :title="theme.label"
+                  @click="themeMode = theme.next">
+            <component :is="theme.icon" aria-hidden="true" />
+          </button>
+        </div>
         <div class="setting-row">
           自动匹配 BPM
           <button role="switch" class="switch" aria-label="自动匹配 BPM" :aria-checked="session.autoMatchBpm"
@@ -136,8 +138,7 @@ nav :deep(svg.lucide) { color: currentColor; width: var(--icon) }
 .window button svg { width: .98rem; height: .98rem }
 .window button:nth-child(2) svg { width: .8rem; height: .8rem }
 .window .close:hover { color: white; background: #c42b37 }
-.theme { width: 100% }
-.theme svg { color: var(--accent); margin-inline: calc((var(--switch-width) - var(--icon)) / 2) }
+.theme { color: var(--accent); margin-inline: calc((var(--switch-width) - var(--icon)) / 2) }
 .pads { border-top: 1px solid var(--line); padding-top: .3rem; width: min(14rem, 75vw) }
 @container app (width < 33rem) {
   nav :deep(svg.lucide) { display: none }
