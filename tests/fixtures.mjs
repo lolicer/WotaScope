@@ -42,4 +42,9 @@ make('beat190',30,24,190)
 const rotated = join(root,'rotated.mp4')
 ffmpeg('-display_rotation:v:0','90','-i',join(root,'cfr30.mp4'),'-c','copy',rotated)
 frameTable(rotated)
+for (const extension of ['mov', 'mkv']) {
+  const path = join(root,'sample.' + extension)
+  ffmpeg('-i',join(root,'cfr30.mp4'),'-c','copy',path)
+  frameTable(path)
+}
 writeFileSync(join(root,'corrupt.mp4'), 'invalid container')

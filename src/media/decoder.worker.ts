@@ -1,5 +1,5 @@
 import {
-  ALL_FORMATS, AudioSampleSink, BlobSource, CustomSource, Input, IsobmffInputFormat, VideoSampleSink,
+  MATROSKA, MP4, QTFF, AudioSampleSink, BlobSource, CustomSource, Input, IsobmffInputFormat, VideoSampleSink,
   type VideoSample,
 } from "mediabunny";
 import { DisplayCursor } from "./cursor";
@@ -45,7 +45,7 @@ async function open(file: LocalFile | Blob): Promise<MediaInfo> {
     prefetchProfile: "fileSystem",
     maxCacheSize,
   });
-  input = new Input({ source, formats: ALL_FORMATS });
+  input = new Input({ source, formats: [MP4, QTFF, MATROSKA] });
   const video = await input.getPrimaryVideoTrack();
   // canDecode checks the actual codec configuration through VideoDecoder.isConfigSupported.
   if (!video || !await video.canDecode()) throw new Error("没有支持的视频轨道");

@@ -187,7 +187,7 @@ fn select_files(owner: isize, limit: usize) -> windows::core::Result<Vec<PathBuf
         )?;
         dialog.SetFileTypes(&[COMDLG_FILTERSPEC {
             pszName: w!("视频"),
-            pszSpec: w!("*.mp4;*.avi;*.mkv;*.flv;*.mov;*.wmv"),
+            pszSpec: w!("*.mp4;*.mov;*.mkv"),
         }])?;
         if let Err(err) = dialog.Show(Some(HWND(owner as _))) {
             if err.code() == HRESULT::from_win32(ERROR_CANCELLED.0) {

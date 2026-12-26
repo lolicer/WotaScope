@@ -7,7 +7,7 @@ import { chromium } from 'playwright-core'
 import { createServer } from 'vite'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-const files = ['cfr24', 'ntsc', 'cfr30', 'cfr60', 'vfr', 'single', 'rotated', 'beat190', 'corrupt']
+const files = ['cfr24', 'ntsc', 'cfr30', 'cfr60', 'vfr', 'single', 'rotated', 'beat190', 'sample.mov', 'sample.mkv', 'corrupt']
 
 // Independent reference for the printed frame number. Keep the source orientation and
 // presentation order, including every VFR frame. No player timestamps are used here.
@@ -18,9 +18,9 @@ function markers(file) {
   ], { maxBuffer: 4 * 1024 * 1024 }).toString('base64')
 }
 
-async function run({ name, expected, labels }) {
+async function run({ name, filename, expected, labels }) {
   const { openMedia } = await import('/src/media/index.ts')
-  const blob = await (await fetch('/tests/.generated/' + name + '.mp4')).blob()
+  const blob = await (await fetch('/tests/.generated/' + filename)).blob()
   function check(value, message) {
     if (!value) throw new Error(name + ': ' + message)
   }
@@ -146,9 +146,10 @@ try {
   await page.route('**/smoke', route => route.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' }))
   await page.goto(server.resolvedUrls.local[0] + 'smoke')
   for (const name of files) {
-    const path = root + 'tests/.generated/' + name + '.mp4'
+    const filename = name.includes('.') ? name : name + '.mp4'
+    const path = root + 'tests/.generated/' + filename
     const data = name === 'corrupt' ? {} : { expected: JSON.parse(readFileSync(path + '.json')), labels: markers(path) }
-    console.log(name, await page.evaluate(run, { name, ...data }))
+    console.log(name, await page.evaluate(run, { name, filename, ...data }))
   }
   assert.deepEqual(errors, [])
 } finally {
