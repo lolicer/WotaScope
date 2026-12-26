@@ -1,5 +1,7 @@
 # WotaScope 重写大纲
 
+> **阶段进展**　首版已实现 MP4、MOV、MKV 直读，移除预转码与临时路径选项，默认开启 BPM 自动匹配。实际范围及限制见[阶段记录](./stages/S8-release.md)。
+>
 > 当前实施依据为 [分步骤开发与验证计划](./Development-and-Validation.md)。其中包含已确认的 BPM 主从调速规则，以及[安装目录写入限制与 JSONC 设置](./Development-and-Validation.md#storage)。
 >
 > **文件存放原则**　可控文件尽量保存在安装目录内。Windows、安装器或运行时确实无法避免的外部写入，记录原因即可，不影响验收。
