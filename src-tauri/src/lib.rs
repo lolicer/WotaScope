@@ -1,3 +1,4 @@
+mod media;
 mod settings;
 mod shell;
 use settings::{Playback, SettingsStore};
@@ -15,6 +16,7 @@ fn set_auto_match_bpm(store: tauri::State<'_, SettingsStore>, enabled: bool) -> 
 
 pub fn run() {
     tauri::Builder::default()
+        .manage(media::Sources::default())
         .setup(|app| {
             let exe = std::env::current_exe()?;
             let root = exe.parent().ok_or("无法定位安装目录")?;
@@ -36,7 +38,13 @@ pub fn run() {
             shell::create(app, profile, state.window)?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![get_settings, set_auto_match_bpm])
+        .invoke_handler(tauri::generate_handler![
+            get_settings,
+            set_auto_match_bpm,
+            media::open_media,
+            media::read_range,
+            media::close_media
+        ])
         .run(tauri::generate_context!())
         .expect("WotaScope 启动失败");
 }
