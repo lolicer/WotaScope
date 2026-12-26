@@ -18,26 +18,34 @@ const appWindow = isTauri() ? getCurrentWindow() : null
 let unlisten: (() => void) | undefined
 let observer: ResizeObserver | undefined
 let disposed = false
+let revision = 0
+let minimum: LogicalSize | undefined
 
-async function updateMaximized() {
-  if (appWindow) maximized.value = await appWindow.isMaximized()
+async function syncWindow() {
+  if (!appWindow || disposed) return
+  const request = ++revision
+  const full = await appWindow.isMaximized()
+  if (disposed || request !== revision) return
+  maximized.value = full
+  // Windows 上 Tao 设置最小尺寸时会重设当前尺寸并退出最大化。等还原后再更新。
+  if (full || !menus.value || !frameButtons.value) return
+  const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
+  const controls = menus.value.offsetWidth + frameButtons.value.offsetWidth
+  const width = Math.min(Math.ceil(Math.max(controls + 3 * rem, 26 * rem)), screen.availWidth)
+  const height = Math.min(Math.ceil(19 * rem), screen.availHeight)
+  if (minimum?.width === width && minimum.height === height) return
+  const size = new LogicalSize(width, height)
+  await appWindow.setMinSize(size)
+  minimum = size
 }
 onMounted(async () => {
   if (!appWindow || !menus.value || !frameButtons.value) return
-  observer = new ResizeObserver(() => {
-    if (!menus.value || !frameButtons.value) return
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize)
-    const controls = menus.value.offsetWidth + frameButtons.value.offsetWidth
-    // 最小宽度要给标题栏保留拖动区域，九宫格下每个单元格仍能放下浮层。
-    const width = Math.ceil(Math.max(controls + 3 * rem, 26 * rem))
-    const height = Math.ceil(19 * rem)
-    void appWindow.setMinSize(new LogicalSize(Math.min(width, screen.availWidth), Math.min(height, screen.availHeight)))
-  })
+  observer = new ResizeObserver(syncWindow)
   observer.observe(menus.value)
   observer.observe(frameButtons.value)
-  await updateMaximized()
-  unlisten = await appWindow.onResized(updateMaximized)
+  unlisten = await appWindow.onResized(syncWindow)
   if (disposed) unlisten()
+  else await syncWindow()
 })
 onBeforeUnmount(() => {
   disposed = true

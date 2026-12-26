@@ -58,6 +58,28 @@ fn axis(
     (pos, size)
 }
 
+fn restore_bounds(
+    saved: Geometry,
+    (left, top): (i32, i32),
+    (width, height): (u32, u32),
+    dpi: f64,
+) -> (i32, i32, u32, u32) {
+    // 旧版可能把最大化后的工作区尺寸与原窗口坐标一起保存，导致还原后仍铺满屏幕。
+    // 仅修复偏移的整屏记录，保留位置正确的手动铺满窗口。
+    let shifted = saved.x.zip(saved.y).is_some_and(|pos| pos != (left, top));
+    let fills_area = saved.width.zip(saved.height).is_some_and(|(w, h)| {
+        (w * dpi).round() == f64::from(width) && (h * dpi).round() == f64::from(height)
+    });
+    let saved = if !saved.maximized && shifted && fills_area {
+        Geometry::default()
+    } else {
+        saved
+    };
+    let (x, w) = axis(left, width, dpi, saved.x, saved.width);
+    let (y, h) = axis(top, height, dpi, saved.y, saved.height);
+    (x, y, w, h)
+}
+
 fn target_monitor(app: &App, saved: Geometry) -> tauri::Result<Option<Monitor>> {
     if let (Some(x), Some(y)) = (saved.x, saved.y) {
         if let Some(monitor) = app.monitor_from_point(x.into(), y.into())? {
@@ -118,19 +140,11 @@ pub fn create(app: &App, profile: PathBuf, saved: Geometry) -> tauri::Result<()>
 
     if let Some(m) = target_monitor(app, saved)? {
         let area = m.work_area();
-        let (x, width) = axis(
-            area.position.x,
-            area.size.width,
+        let (x, y, width, height) = restore_bounds(
+            saved,
+            (area.position.x, area.position.y),
+            (area.size.width, area.size.height),
             m.scale_factor(),
-            saved.x,
-            saved.width,
-        );
-        let (y, height) = axis(
-            area.position.y,
-            area.size.height,
-            m.scale_factor(),
-            saved.y,
-            saved.height,
         );
         window.set_position(PhysicalPosition::new(x, y))?;
         window.set_size(PhysicalSize::new(width, height))?;
@@ -185,5 +199,29 @@ mod tests {
             axis(-2160, 2160, 2., Some(-1800), Some(2048.)),
             (-2160, 2160)
         );
+    }
+
+    #[test]
+    fn offset_maximized_bounds_are_not_a_valid_restore_target() {
+        let normal = Geometry {
+            x: Some(192),
+            y: Some(115),
+            width: Some(1536.),
+            height: Some(922.),
+            maximized: false,
+        };
+        let shifted = Geometry {
+            width: Some(1920.),
+            height: Some(1152.),
+            ..normal
+        };
+        let aligned = Geometry {
+            x: Some(0),
+            y: Some(0),
+            ..shifted
+        };
+        let restore = |g| restore_bounds(g, (0, 0), (1920, 1152), 1.);
+        assert_eq!(restore(shifted), restore(normal));
+        assert_eq!(restore(aligned), (0, 0, 1920, 1152));
     }
 }

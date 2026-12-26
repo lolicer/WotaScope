@@ -63,8 +63,29 @@ async function launch(test) {
     if (child.exitCode === null) child.kill()
   }
 }
+async function geometry(page) {
+  // 等待原生窗口动画和标题栏 ResizeObserver 的后续 IPC 都完成。
+  await delay(500)
+  return page.evaluate(async () => ({
+    maximized: await window.__TAURI_INTERNALS__.invoke('plugin:window|is_maximized', { label: 'main' }),
+    bounds: [screenX, screenY, innerWidth, innerHeight],
+    workArea: [screen.availLeft, screen.availTop, screen.availWidth, screen.availHeight],
+    restore: !!document.querySelector('button[aria-label="还原"]'),
+  }))
+}
+
+let initial
 await launch(async (page, button, pid) => {
   assert.match(readFileSync(config, 'utf8'), /"autoMatchBpm": true/)
+  initial = await geometry(page)
+  await button('最大化').click()
+  const full = await geometry(page)
+  console.log('First maximize', initial, full)
+  assert.equal(full.maximized, true)
+  assert.equal(full.restore, true)
+  assert(full.bounds.every((value, i) => Math.abs(value - full.workArea[i]) <= 1))
+  await button('还原').click()
+  assert.deepEqual(await geometry(page), initial)
   await page.screenshot({ path: join(root, 'home.png') })
   async function pick(label, file) {
     await button(label).click()
@@ -112,10 +133,18 @@ await launch(async (page, button, pid) => {
   await button('设置').click()
   await page.getByRole('switch').click()
   await page.keyboard.press('Escape')
+  await button('最大化').click()
+  assert.deepEqual(await geometry(page), full)
 })
 assert.match(readFileSync(config, 'utf8'), /"autoMatchBpm": false/)
+assert.match(readFileSync(config, 'utf8'), /"maximized": true/)
 await delay(500)
 await launch(async (page, button) => {
+  const restarted = await geometry(page)
+  console.log('Restart maximized', restarted)
+  assert.equal(restarted.maximized, true)
+  await button('还原').click()
+  assert.deepEqual(await geometry(page), initial)
   await button('设置').click()
   const switcher = page.getByRole('switch')
   await page.waitForFunction(
@@ -125,4 +154,5 @@ await launch(async (page, button) => {
   await page.keyboard.press('Escape')
 })
 assert.match(readFileSync(config, 'utf8'), /"autoMatchBpm": true/)
+assert.match(readFileSync(config, 'utf8'), /"maximized": false/)
 console.log('Desktop restart and local JSONC OK')
