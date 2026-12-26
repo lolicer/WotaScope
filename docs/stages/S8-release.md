@@ -2,7 +2,7 @@
 
 [验收清单](../Development-and-Validation.md#s8) · [验证环境与样本](./S0-base.md)
 
-对应 R1～R8。`41ef6aa`、`0de4685`、`f82aa36`、`dd60554`、`eb13479`、`664d98e`。已生成本地 x64 可执行文件和两种安装包。验证覆盖开发机和发行 EXE 副本，未在用户系统安装、卸载或对外发布。
+对应 R1～R8。`41ef6aa`、`0de4685`、`f82aa36`、`dd60554`、`eb13479`、`664d98e`、`0ddb367`。已生成本地 x64 可执行文件和两种安装包。验证覆盖开发机和发行 EXE 副本，未在用户系统安装、卸载或对外发布。
 
 ## 验证顺序
 
@@ -11,13 +11,13 @@
 | 检查 | 本次结果 | 依据 |
 | --- | --- | --- |
 | `pnpm test` | 10 个测试文件，68 项通过，无跳过 | [S0](./S0-base.md)、[S4](./S4-playback.md)、[S6](./S6-tempo.md) |
-| Rust 测试、fmt、Clippy | 11 项通过，格式检查和 `-D warnings` 通过。链接器输出创建导入库的提示，构建成功 | [S0](./S0-base.md)、[S1](./S1-window.md)、[S2](./S2-io.md) |
+| Rust 测试、fmt、Clippy | 12 项通过，格式检查和 `-D warnings` 通过。链接器输出创建导入库的提示，构建成功 | [S0](./S0-base.md)、[S1](./S1-window.md)、[S2](./S2-io.md) |
 | `pnpm test:media` | Edge 验证 10 个有效样本及 1 个损坏文件，含真实时间表、画面编号、B 帧、跨 GOP、VFR、旋转和并发 PCM | [S3](./S3-frames.md) |
 | `pnpm tauri build` | Vue 类型检查、Vite 与 Rust release 构建通过，生成 EXE、MSI、NSIS | [桌面配置](../../src-tauri/tauri.conf.json) |
 | `pnpm test:session` | 生产前端、真实 Worker、Web Audio，模拟 IPC。双路到九路，重叠、帧进退、删主、片尾回退、20 轮反复增删通过 | [S5](./S5-views.md)、[S7](./S7-sync.md) |
-| `pnpm test:desktop` | 隔离目录运行 EXE，安全上下文可用。原生选片、Rust 读取、两路 AAC 分析、主从互换、关闭和重启恢复通过 | [S7](./S7-sync.md) |
+| `pnpm test:desktop` | 隔离目录运行 EXE，安全上下文可用。首次最大化及重启后还原、原生选片、Rust 读取、两路 AAC 分析、主从互换、关闭和重启恢复通过 | [S7](./S7-sync.md) |
 
-`src-tauri/target/release/` 下的 `wotascope.exe` 为 9,436,672 字节。安装包为 `bundle/msi/wotascope_0.1.0_x64_en-US.msi` 和 `bundle/nsis/wotascope_0.1.0_x64-setup.exe`。产品图标仍沿用模板资源。未签名发布，安装包的生成与安装验收分开记录。
+`src-tauri/target/release/` 下的 `wotascope.exe` 为 9,448,448 字节。安装包为 `bundle/msi/wotascope_0.1.0_x64_en-US.msi` 和 `bundle/nsis/wotascope_0.1.0_x64-setup.exe`。产品图标仍沿用模板资源。未签名发布，安装包的生成与安装验收分开记录。
 
 ### 格式
 
