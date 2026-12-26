@@ -1,0 +1,82 @@
+import { execFileSync, spawn } from 'node:child_process'
+import { copyFileSync, existsSync, mkdtempSync, readFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { createServer } from 'node:net'
+import assert from 'node:assert/strict'
+import { chromium } from 'playwright-core'
+
+const root=mkdtempSync(resolve('tests/.generated/desktop-'))
+const exe=join(root,'wotascope.exe')
+copyFileSync('src-tauri/target/release/wotascope.exe',exe)
+const config=join(root,'data/settings.jsonc')
+console.log('Test scope', root)
+async function launch(test) {
+  const listener=createServer()
+  await new Promise(resolve=>listener.listen(0,'127.0.0.1',resolve))
+  const {port}=listener.address()
+  await new Promise(resolve=>listener.close(resolve))
+  const child=spawn(exe,[],{windowsHide:true,env:{
+    ...process.env,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-address=127.0.0.1 --remote-debugging-port='+port+' --mute-audio',
+  }})
+  let browser
+  try {
+    for(let i=0; i<100 && !browser; ++i) {
+      if(child.exitCode!==null) throw Error('Early exit '+child.exitCode)
+      await delay(150)
+      try { browser=await chromium.connectOverCDP('http://127.0.0.1:'+port,{timeout:1200}) } catch {}
+    }
+    assert(browser,'WebView2 test connection unavailable')
+    const context=browser.contexts()[0]
+    const page=context.pages()[0] || await context.waitForEvent('page',{timeout:8000})
+    const errors=[]
+    page.setDefaultTimeout(15000)
+    page.on('pageerror', e=>errors.push(e.message))
+    page.on('console', msg=>{if(['error','warning'].includes(msg.type()))console.log(msg.text())})
+    const button=name=>page.getByRole('button',{name,exact:true})
+    await button('添加视频').waitFor()
+    console.log('WebView2',browser.version(),page.url(),await page.evaluate(()=>[isSecureContext,typeof VideoDecoder]))
+    assert(existsSync(join(root,'data/webview2/EBWebView')))
+    await test(page,button,child.pid)
+    assert.deepEqual(errors,[])
+    await button('关闭').click({noWaitAfter:true}).catch(()=>{})
+    for(let i=0;i<60 && child.exitCode===null;i++) await delay(100)
+    assert.equal(child.exitCode,0)
+  } finally {
+    await browser?.close().catch(()=>{})
+    if (child.exitCode===null) child.kill()
+  }
+}
+await launch(async(page,button,pid)=>{
+  assert.match(readFileSync(config,'utf8'),/"autoMatchBpm": true/)
+  await page.screenshot({path:join(root,'home.png')})
+  await button('添加视频').click()
+  await delay(600)
+  execFileSync('powershell.exe',['-NoProfile','-Sta','-File','tests/select-files.ps1',String(pid),'tests/.generated/节拍 80.mp4'],{stdio:'inherit',windowsHide:true,timeout:20000})
+  await page.waitForFunction(()=>document.querySelector('canvas')?.width===320)
+  await page.waitForFunction(()=>parseFloat(document.querySelector('.tempo .number')?.textContent)>0)
+  const bpm=parseFloat(await button('修改 BPM').textContent())
+  console.log('Native file picker / IPC / AAC',bpm)
+  assert(Math.abs(bpm-160)<1)
+  await button('下一帧').click()
+  await page.waitForFunction(()=>+document.querySelector('.progress').value>0)
+  await button('播放').click()
+  await page.waitForFunction(()=>+document.querySelector('.progress').value>0.03)
+  await button('暂停').click()
+  await page.screenshot({path:join(root,'single.png')})
+  await button('设置').click()
+  await page.getByRole('switch').click()
+  await page.keyboard.press('Escape')
+})
+assert.match(readFileSync(config,'utf8'),/"autoMatchBpm": false/)
+await delay(500)
+await launch(async(page,button)=>{
+  await button('设置').click()
+  const switcher=page.getByRole('switch')
+  await page.waitForFunction(()=>document.querySelector('[role=switch]')?.getAttribute('aria-checked')==='false')
+  await switcher.click()
+  await page.keyboard.press('Escape')
+})
+assert.match(readFileSync(config,'utf8'),/"autoMatchBpm": true/)
+console.log('Desktop restart and local JSONC OK')
