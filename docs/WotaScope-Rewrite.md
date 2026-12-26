@@ -1,5 +1,7 @@
 # WotaScope 重写大纲
 
+> 当前实施依据为 [分步骤开发与验证计划](./Development-and-Validation.md)。其中包含已确认的 BPM 折算、手动修正、Master 切换和自动调速规则。
+
 **目标平台** Windows 10 / 11　·　**技术栈** Tauri 2、Vue 3、TypeScript、Rust、WebCodecs、Web Audio
 
 > 第一份可用版本要让练习者把参考录像和自己的录像停在同一拍，叠在一起调好位置，再前后走一帧，看清两支光棒从哪一刻开始偏离。这个流程应当能在原始视频上完成，无需等待整段转码。
