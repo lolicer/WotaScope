@@ -7,6 +7,10 @@
   "scripts": {
     "test": "vitest run",
     "fixtures": "node tests/fixtures.mjs",
+    "test:media": "node tests/media-smoke.mjs",
+    "test:session": "node tests/session-smoke.mjs",
+    "test:desktop": "node tests/desktop-smoke.mjs",
+    "test:soak": "node tests/soak.mjs",
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
     "preview": "vite preview",
