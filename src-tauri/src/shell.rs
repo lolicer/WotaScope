@@ -9,30 +9,6 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowPlacement, SW_SHOWMAXIMIZED, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED,
 };
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn invalid_or_offscreen_window_recentered() {
-        assert_eq!(axis(0, 1000, 1., Some(-1000), Some(500.)), (250, 500));
-        assert_eq!(axis(40, 1000, 1., Some(40), Some(0.)), (140, 800));
-        assert_eq!(axis(0, 1000, 1., Some(i32::MAX), Some(600.)), (200, 600));
-    }
-
-    #[test]
-    fn negative_monitor_origin_and_high_dpi() {
-        assert_eq!(
-            axis(-1920, 1920, 1.5, Some(-1610), Some(800.)),
-            (-1610, 1200)
-        );
-        assert_eq!(
-            axis(-2160, 2160, 2., Some(-1800), Some(2048.)),
-            (-2160, 2160)
-        );
-    }
-}
-
 fn axis(
     origin: i32,
     span: u32,
@@ -40,7 +16,9 @@ fn axis(
     saved_origin: Option<i32>,
     logical: Option<f64>,
 ) -> (i32, u32) {
-    let previous = logical.filter(|n| n.is_finite() && *n > 0.);
+    // 避免启动时恢复成几乎不可见的窗口，界面挂载后再按控件尺寸计算最小值。
+    let min_start = (span as f64 * 0.4 / dpi).min(160.);
+    let previous = logical.filter(|n| n.is_finite() && *n >= min_start);
     let size = previous
         .map(|n| n * dpi)
         .unwrap_or(span as f64 * 0.8)
@@ -153,4 +131,29 @@ pub fn create(app: &App, profile: PathBuf, saved: Geometry) -> tauri::Result<()>
     });
     window.show()?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn invalid_or_offscreen_window_recentered() {
+        assert_eq!(axis(0, 1000, 1., Some(-1000), Some(500.)), (250, 500));
+        assert_eq!(axis(40, 1000, 1., Some(40), Some(0.)), (140, 800));
+        assert_eq!(axis(40, 1000, 1., Some(40), Some(1.)), (140, 800));
+        assert_eq!(axis(0, 1000, 1., Some(i32::MAX), Some(600.)), (200, 600));
+    }
+
+    #[test]
+    fn negative_monitor_origin_and_high_dpi() {
+        assert_eq!(
+            axis(-1920, 1920, 1.5, Some(-1610), Some(800.)),
+            (-1610, 1200)
+        );
+        assert_eq!(
+            axis(-2160, 2160, 2., Some(-1800), Some(2048.)),
+            (-2160, 2160)
+        );
+    }
 }
