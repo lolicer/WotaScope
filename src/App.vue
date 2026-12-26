@@ -1,160 +1,87 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { invoke } from "@tauri-apps/api/core";
+import { computed, reactive, ref, watch } from 'vue'
+import { useSession } from './session'
+import { grid, newView, type View } from './ui/workspace'
+import AppHeader from './ui/AppHeader.vue'
+import VideoTile from './ui/VideoTile.vue'
+import TransportBar from './ui/TransportBar.vue'
+import './ui/theme.css'
 
-const greetMsg = ref("");
-const name = ref("");
+const session = useSession()
+const overlap = ref(false)
+const views = reactive(new Map<string, View>())
+const identifiers = computed(() => session.tracks.map(t => t.id))
 
-async function greet() {
-  // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-  greetMsg.value = await invoke("greet", { name: name.value });
-}
+watch(identifiers, ids => {
+  if (ids.length !== 2) overlap.value = false
+  for (const id of views.keys()) if (!ids.includes(id)) views.delete(id)
+  for (const id of ids) if (!views.has(id)) views.set(id, newView())
+}, { immediate: true })
+const projections = computed(() => identifiers.value.map(id => views.get(id)!))
+const layout = computed(() => grid(session.tracks.length, overlap.value))
 </script>
 
 <template>
-  <main class="container">
-    <h1>Welcome to Tauri + Vue</h1>
-
-    <div class="row">
-      <a href="https://vite.dev" target="_blank">
-        <img src="/vite.svg" class="logo vite" alt="Vite logo" />
-      </a>
-      <a href="https://tauri.app" target="_blank">
-        <img src="/tauri.svg" class="logo tauri" alt="Tauri logo" />
-      </a>
-      <a href="https://vuejs.org/" target="_blank">
-        <img src="./assets/vue.svg" class="logo vue" alt="Vue logo" />
-      </a>
-    </div>
-    <p>Click on the Tauri, Vite, and Vue logos to learn more.</p>
-
-    <form class="row" @submit.prevent="greet">
-      <input id="greet-input" v-model="name" placeholder="Enter a name..." />
-      <button type="submit">Greet</button>
-    </form>
-    <p>{{ greetMsg }}</p>
+  <AppHeader :session="session" :views="projections" v-model:overlap="overlap" />
+  <main v-if="session.tracks.length" class="grid" :class="{ overlay: overlap }"
+        :style="{ '--columns': layout.columns * 2, '--rows': layout.rows }">
+    <VideoTile v-for="(track, index) in session.tracks" :key="track.id"
+               :style="{ gridColumn: layout.slots[index].column + ' / span 2', gridRow: layout.slots[index].row }"
+               :session="session" :track="track" :view="projections[index]"
+               :layer="overlap ? index + 1 : 0" />
   </main>
+  <main v-else class="empty">
+    <button class="open-file" :disabled="session.busy" aria-label="添加视频" @click="session.add()">
+      <svg viewBox="0 0 112 112" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+        <path d="M14 31V19a5 5 0 0 1 5-5h12m50 0h12a5 5 0 0 1 5 5v12m0 50v12a5 5 0 0 1-5 5H81m-50 0H19a5 5 0 0 1-5-5V81" stroke-width="2.2"/>
+        <g class="film" stroke-width="2">
+          <path d="m31 36 43-7a4 4 0 0 1 4.5 3.2L80 41M28 46l-1-5.5a4 4 0 0 1 3.5-4.4"/>
+          <rect x="26" y="41" width="60" height="40" rx="4"/>
+          <path d="M35 42v38m42-38v38M27 49h8m-8 8h8m-8 8h8m-8 8h8m42-24h8m-8 8h8m-8 8h8m-8 8h8"/>
+        </g>
+        <path d="M47 61h18m-9-9v18" stroke-width="3"/>
+      </svg>
+    </button>
+  </main>
+  <TransportBar :session="session" />
 </template>
 
 <style scoped>
-.logo.vite:hover {
-  filter: drop-shadow(0 0 2em #747bff);
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
+  gap: .25rem;
+  background: #080a0f;
+  padding: .25rem;
 }
-
-.logo.vue:hover {
-  filter: drop-shadow(0 0 2em #249b73);
+.empty {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse at center, #19232c66, transparent 66%), #0e1117;
+  position: relative;
 }
-
-</style>
-<style>
-:root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
-  font-size: 16px;
-  line-height: 24px;
-  font-weight: 400;
-
-  color: #0f0f0f;
-  background-color: #f6f6f6;
-
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  -webkit-text-size-adjust: 100%;
+.empty::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle, #63768742 .85px, transparent 1px);
+  background-size: 1.4rem 1.4rem;
+  background-position: center;
+  mask-image: radial-gradient(ellipse at center, #000 0%, transparent 78%);
 }
-
-.container {
-  margin: 0;
-  padding-top: 10vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  text-align: center;
+.open-file {
+  position: relative;
+  width: clamp(5.5rem, 17vmin, 10rem);
+  aspect-ratio: 1;
+  padding: 0;
+  color: #53d2db;
+  background: radial-gradient(circle, #161f29 40%, transparent 72%);
+  border-radius: 18%;
+  transition: transform .2s, color .2s;
 }
-
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: 0.75s;
-}
-
-.logo.tauri:hover {
-  filter: drop-shadow(0 0 2em #24c8db);
-}
-
-.row {
-  display: flex;
-  justify-content: center;
-}
-
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
-}
-
-a:hover {
-  color: #535bf2;
-}
-
-h1 {
-  text-align: center;
-}
-
-input,
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
-}
-
-button {
-  cursor: pointer;
-}
-
-button:hover {
-  border-color: #396cd8;
-}
-button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
-}
-
-input,
-button {
-  outline: none;
-}
-
-#greet-input {
-  margin-right: 5px;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
-  }
-
-  a:hover {
-    color: #24c8db;
-  }
-
-  input,
-  button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
-  }
-  button:active {
-    background-color: #0f0f0f69;
-  }
-}
-
+.open-file svg { width: 100%; height: 100% }
+.open-file .film { color: #8899ac; transition: color .2s }
+.open-file:hover { color: #91fbff; transform: translateY(-2px) }
+.open-file:hover .film { color: #d1e5f8 }
 </style>
