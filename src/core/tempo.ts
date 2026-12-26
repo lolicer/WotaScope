@@ -20,28 +20,30 @@ export function chooseTempo(estimates: Estimate[]) {
     const n = normalizeBpm(estimate.bpmExact)
     if (n && (estimate.confidence == null || estimate.confidence >= 0.55)) bpm.push(n)
   }
-  const groups = bpm.map(pivot => bpm
-    .map(n => n * 2 ** Math.round(Math.log2(pivot/n)))
-    .filter(n => Math.abs(n / pivot - 1) <= 0.025))
-  const best = groups.sort((a,b)=>b.length - a.length)[0]
+  const groups = bpm.map((pivot) =>
+    bpm
+      .map((n) => n * 2 ** Math.round(Math.log2(pivot / n)))
+      .filter((n) => Math.abs(n / pivot - 1) <= 0.025),
+  )
+  const best = groups.sort((a, b) => b.length - a.length)[0]
   if (!best || best.length <= estimates.length / 2) return null
-  best.sort((a,b)=>a-b)
-  return normalizeBpm((best[Math.floor(best.length/2)] + best[Math.floor((best.length-1)/2)]) / 2)
+  best.sort((a, b) => a - b)
+  return normalizeBpm((best[Math.floor(best.length / 2)] + best[Math.floor((best.length - 1) / 2)]) / 2)
 }
 
-export function windows(durationUs: number): [number,number][] {
+export function windows(durationUs: number): [number, number][] {
   const count = Math.max(1, Math.min(3, Math.floor(durationUs / 20e6)))
-  const size = Math.min(24e6, Math.floor(durationUs/count))
-  return Array.from({ length:count }, (_,i) => {
-    const start = Math.floor((durationUs-size) * i / Math.max(1,count-1))
-    return [start,start+size]
+  const size = Math.min(24e6, Math.floor(durationUs / count))
+  return Array.from({ length: count }, (_, i) => {
+    const start = Math.floor(((durationUs - size) * i) / Math.max(1, count - 1))
+    return [start, start + size]
   })
 }
 
 export function downmix(channels: Float32Array[]) {
   const mono = new Float32Array(channels[0].length)
   for (const channel of channels) {
-    for (let i=0;i<mono.length;i++) mono[i] += channel[i]/channels.length
+    for (let i = 0; i < mono.length; i++) mono[i] += channel[i] / channels.length
   }
   return mono
 }
