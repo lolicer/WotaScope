@@ -138,7 +138,12 @@ nav :deep(svg.lucide) { color: currentColor; width: var(--icon) }
 .window button svg { width: .98rem; height: .98rem }
 .window button:nth-child(2) svg { width: .8rem; height: .8rem }
 .window .close:hover { color: white; background: #c42b37 }
-.theme { color: var(--accent); margin-inline: calc((var(--switch-width) - var(--icon)) / 2) }
+.theme {
+  width: var(--switch-width);
+  height: var(--switch-width);
+  border-radius: var(--radius);
+  color: var(--accent);
+}
 .pads { border-top: 1px solid var(--line); padding-top: .3rem; width: min(14rem, 75vw) }
 @container app (width < 33rem) {
   nav :deep(svg.lucide) { display: none }
