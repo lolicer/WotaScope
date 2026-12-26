@@ -1,6 +1,8 @@
 use crate::settings::{Geometry, SettingsStore};
 use std::path::PathBuf;
 use tauri::{
+    menu::{Menu, MenuItem},
+    tray::TrayIconBuilder,
     webview::{Color, NewWindowResponse},
     App, Manager, Monitor, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder, WindowEvent,
@@ -9,6 +11,31 @@ use windows::Win32::UI::WindowsAndMessaging::{
     GetWindowPlacement, SW_SHOWMAXIMIZED, WINDOWPLACEMENT, WPF_RESTORETOMAXIMIZED,
 };
 
+#[tauri::command]
+pub fn text_scale() -> f64 {
+    windows::UI::ViewManagement::UISettings::new()
+        .and_then(|settings| settings.TextScaleFactor())
+        .unwrap_or(1.0)
+}
+
+fn tray(app: &App) -> tauri::Result<()> {
+    let exit = MenuItem::with_id(app, "exit", "Exit", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&exit])?;
+    let mut builder = TrayIconBuilder::new().tooltip("WotaScope").menu(&menu);
+    if let Some(icon) = app.default_window_icon() {
+        builder = builder.icon(icon.clone());
+    }
+    builder
+        .on_menu_event(|app, event| {
+            if event.id.as_ref() == "exit" {
+                if let Some(main) = app.get_webview_window("main") {
+                    let _ = main.close();
+                }
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
 fn axis(
     origin: i32,
     span: u32,
@@ -130,6 +157,9 @@ pub fn create(app: &App, profile: PathBuf, saved: Geometry) -> tauri::Result<()>
         }
     });
     window.show()?;
+    if let Err(err) = tray(app) {
+        eprintln!("托盘创建失败 ({err})");
+    }
     Ok(())
 }
 

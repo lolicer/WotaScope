@@ -1,4 +1,16 @@
-import { createApp } from "vue";
-import App from "./App.vue";
+import { createApp } from 'vue'
+import { invoke, isTauri } from '@tauri-apps/api/core'
+import App from './App.vue'
 
-createApp(App).mount("#app");
+if (isTauri()) {
+  // WebView2 may already reflect the Windows text preference in its medium size.
+  // Use the larger minimum instead of applying DPI or font scaling a second time.
+  const refreshText = async () => {
+    const factor = await invoke<number>('text_scale').catch(() => 1)
+    document.documentElement.style.fontSize = factor > 1 ? `max(100%, ${16 * factor}px)` : ''
+  }
+  void refreshText()
+  window.addEventListener('focus', refreshText)
+}
+
+createApp(App).mount('#app')

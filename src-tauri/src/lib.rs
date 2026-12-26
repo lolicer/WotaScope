@@ -41,6 +41,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             get_settings,
             set_auto_match_bpm,
+            shell::text_scale,
             media::open_media,
             media::read_range,
             media::close_media
