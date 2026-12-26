@@ -1,12 +1,28 @@
 mod media;
 mod settings;
 mod shell;
-use settings::{Playback, SettingsStore};
+use settings::{SettingsStore, ThemeMode};
 use tauri::Manager;
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Preferences {
+    auto_match_bpm: bool,
+    theme_mode: ThemeMode,
+}
+
 #[tauri::command]
-fn get_settings(store: tauri::State<'_, SettingsStore>) -> Playback {
-    store.load().unwrap_or_default().playback
+fn get_settings(store: tauri::State<'_, SettingsStore>) -> Preferences {
+    let settings = store.load().unwrap_or_default();
+    Preferences {
+        auto_match_bpm: settings.playback.auto_match_bpm,
+        theme_mode: settings.theme_mode,
+    }
+}
+
+#[tauri::command]
+fn set_theme_mode(store: tauri::State<'_, SettingsStore>, mode: ThemeMode) -> Result<(), String> {
+    store.set_theme_mode(mode).map_err(|err| err.to_string())
 }
 
 #[tauri::command]
@@ -40,6 +56,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,
+            set_theme_mode,
             set_auto_match_bpm,
             shell::text_scale,
             media::open_media,

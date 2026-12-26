@@ -25,7 +25,16 @@ pub struct Geometry {
     pub maximized: bool,
 }
 
-#[derive(Clone, Copy, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeMode {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+#[derive(Clone, Copy, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Playback {
     pub auto_match_bpm: bool,
@@ -43,12 +52,15 @@ impl Default for Playback {
 #[serde(default, rename_all = "camelCase")]
 pub struct Settings {
     schema_version: u32,
+    pub theme_mode: ThemeMode,
     pub playback: Playback,
     pub window: Geometry,
 }
 
 const DEFAULTS: &str = r#"{
   "schemaVersion": 1,
+  // 主题模式：system、light、dark
+  "themeMode": "system",
   // 是否根据主视频的 BPM 自动匹配播放速度
   "playback": {
     "autoMatchBpm": true
@@ -105,6 +117,7 @@ fn set(object: &CstObject, key: &str, value: impl Into<CstInputValue>) {
 
 enum Change {
     Load,
+    Theme(ThemeMode),
     AutoMatch(bool),
     Window(Geometry),
 }
@@ -141,6 +154,10 @@ impl SettingsStore {
 
     pub fn set_auto_match(&self, enabled: bool) -> io::Result<()> {
         self.transaction(Change::AutoMatch(enabled)).map(|_| ())
+    }
+
+    pub fn set_theme_mode(&self, mode: ThemeMode) -> io::Result<()> {
+        self.transaction(Change::Theme(mode)).map(|_| ())
     }
 
     fn transaction(&self, change: Change) -> io::Result<Settings> {
@@ -181,6 +198,14 @@ impl SettingsStore {
         }
         match change {
             Change::Load => {}
+            Change::Theme(mode) => {
+                let value = match mode {
+                    ThemeMode::System => "system",
+                    ThemeMode::Light => "light",
+                    ThemeMode::Dark => "dark",
+                };
+                set(&obj, "themeMode", value);
+            }
             Change::AutoMatch(enabled) => {
                 let playback = obj.object_value_or_set("playback");
                 set(&playback, "autoMatchBpm", enabled);

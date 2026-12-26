@@ -14,10 +14,38 @@ fn portable_paths_and_default_settings() {
     assert!(store.webview_path().is_dir());
     let initial = store.load().unwrap();
     assert!(initial.playback.auto_match_bpm);
+    assert_eq!(initial.theme_mode, ThemeMode::System);
     let text = fs::read_to_string(dir.path().join("data/settings.jsonc")).unwrap();
     assert!(text.contains("//"));
+    assert!(text.contains(r#""themeMode": "system""#));
     store.set_auto_match(false).unwrap();
     assert!(!store.load().unwrap().playback.auto_match_bpm);
+}
+
+#[test]
+fn theme_round_trips_without_rewriting_legacy_settings_on_load() {
+    let (dir, store) = setup();
+    let path = dir.path().join("data/settings.jsonc");
+    let original = r#"{
+      "schemaVersion": 1,
+      // 保留旧版偏好
+      "playback": {"autoMatchBpm": false},
+      "window": {"width": 900},
+      "extra": "keep"
+    }"#;
+    fs::write(&path, original).unwrap();
+    assert_eq!(store.load().unwrap().theme_mode, ThemeMode::System);
+    assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    for mode in [ThemeMode::Light, ThemeMode::Dark, ThemeMode::System] {
+        store.set_theme_mode(mode).unwrap();
+        let loaded = store.load().unwrap();
+        assert_eq!(loaded.theme_mode, mode);
+        assert!(!loaded.playback.auto_match_bpm);
+        assert_eq!(loaded.window.width, Some(900.));
+        let text = fs::read_to_string(&path).unwrap();
+        assert!(text.contains("// 保留旧版偏好"));
+        assert!(text.contains(r#""extra": "keep""#));
+    }
 }
 
 #[test]
@@ -65,11 +93,13 @@ fn preserves_damaged_or_unsupported_file() {
         "",
         r#"{"schemaVersion":2}"#,
         r#"{"playback":{"autoMatchBpm":"bad"}}"#,
+        r#"{"themeMode":"sepia"}"#,
         r#"{"window":42}"#,
     ] {
         fs::write(&path, invalid).unwrap();
         assert!(store.load().is_err());
         assert!(store.set_auto_match(true).is_err());
+        assert!(store.set_theme_mode(ThemeMode::Dark).is_err());
         assert!(store.save_window(Geometry::default()).is_err());
         assert_eq!(fs::read_to_string(&path).unwrap(), invalid);
     }
