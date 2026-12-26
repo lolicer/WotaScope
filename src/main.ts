@@ -1,6 +1,7 @@
 import { createApp } from 'vue'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import App from './App.vue'
+import type { Preferences } from './settings'
 
 if (isTauri()) {
   // WebView2 may already reflect the Windows text preference in its medium size.
@@ -13,4 +14,8 @@ if (isTauri()) {
   window.addEventListener('focus', refreshText)
 }
 
-createApp(App).mount('#app')
+async function start() {
+  const settings = isTauri() ? await invoke<Preferences>('get_settings').catch(console.warn) : {}
+  createApp(App, settings || {}).mount('#app')
+}
+void start()

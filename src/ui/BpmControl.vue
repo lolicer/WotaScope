@@ -43,7 +43,7 @@ function commit() {
 .bpm { font-variant-numeric: tabular-nums; font-size: .8rem }
 .number { gap: .3em; padding: 0 .55em; min-width: 4.6em }
 span { font-size: .78em; color: var(--secondary); font-weight: 600 }
-input { color: white; background: #10141c; width: 5.5em; padding: 0 .35em; outline: 1px solid var(--accent); border: 0; border-radius: .2rem }
+input { color: var(--text); background: var(--canvas); width: 5.5em; padding: 0 .35em; outline: 1px solid var(--accent); border: 0; border-radius: .2rem }
 @container (width < 10rem) {
   span { display: none }
   .number, input { min-width: 3em; max-width: 4.7em }

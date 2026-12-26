@@ -66,7 +66,7 @@ onBeforeUnmount(cleanup)
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  box-shadow: 0 .5rem 2rem #0008;
+  box-shadow: 0 .5rem 2rem var(--shadow);
   padding: .4rem;
   max-inline-size: calc(100vw - 12px);
   max-block-size: calc(100vh - 12px);

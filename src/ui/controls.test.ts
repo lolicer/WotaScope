@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
+import { invoke } from '@tauri-apps/api/core'
 import { afterEach, expect, it, vi } from 'vitest'
 import { nextTick, reactive } from 'vue'
 import { Timeline } from '../core/timeline'
@@ -7,14 +8,17 @@ import { useSession, type Session } from '../session'
 import App from '../App.vue'
 
 vi.mock('../session', () => ({ useSession: vi.fn() }))
+vi.mock('@tauri-apps/api/core', () => ({ isTauri: () => true, invoke: vi.fn() }))
+vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => null }))
 
 let cleanup: () => void
 afterEach(() => {
   cleanup()
-  vi.clearAllMocks()
+  vi.restoreAllMocks()
+  vi.resetAllMocks()
 })
 
-function workspace() {
+function workspace(themeMode?: 'system' | 'light' | 'dark') {
   const clock = reactive(new Timeline())
   function add() {
     const track = clock.add(String(clock.tracks.length), 'clip.mp4')
@@ -32,11 +36,62 @@ function workspace() {
     setSpeed: vi.fn(), togglePlay: vi.fn(),
   }
   vi.mocked(useSession).mockReturnValue(session)
-  const ui = mount(App, { attachTo: document.body })
+  const ui = mount(App, { attachTo: document.body, props: { themeMode } })
   cleanup = () => ui.unmount()
   const click = (name: string) => ui.get(`[aria-label="${name}"]`).trigger('click')
   return { session, ui, add, click }
 }
+
+it('同一主题按钮循环显示当前模式，只有系统模式跟随配色变化', async () => {
+  const media = window.matchMedia('(prefers-color-scheme: dark)')
+  let dark = true
+  vi.spyOn(media, 'matches', 'get').mockImplementation(() => dark)
+  vi.spyOn(window, 'matchMedia').mockReturnValue(media)
+  const { click, session } = workspace()
+  await click('设置')
+  const button = document.querySelector<HTMLButtonElement>('.popup [aria-label^="主题模式"]')!
+  const check = (mode: string, icon: string, color: string) => {
+    expect(button.isConnected).toBe(true)
+    expect(button.getAttribute('aria-label')).toBe(`主题模式：${mode}`)
+    expect(button.querySelector(`.lucide-${icon}`)).toBeTruthy()
+    expect(document.documentElement.dataset.theme).toBe(color)
+  }
+  check('系统', 'monitor', 'dark')
+  dark = false
+  media.dispatchEvent(new Event('change'))
+  check('系统', 'monitor', 'light')
+  button.click()
+  await nextTick()
+  dark = true
+  media.dispatchEvent(new Event('change'))
+  check('浅色', 'sun', 'light')
+  button.click()
+  await nextTick()
+  dark = false
+  media.dispatchEvent(new Event('change'))
+  check('深色', 'moon', 'dark')
+  button.click()
+  await flushPromises()
+  check('系统', 'monitor', 'light')
+  expect(vi.mocked(invoke).mock.calls).toEqual(['light', 'dark', 'system'].map(mode =>
+    ['set_theme_mode', { mode }]))
+  expect(session.setAutoMatch).not.toHaveBeenCalled()
+})
+
+it('恢复已保存主题，连续切换保存失败时只回退到最近一次成功值', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  vi.mocked(invoke).mockResolvedValueOnce(undefined).mockRejectedValueOnce(Error('locked'))
+  const { click } = workspace('light')
+  await click('设置')
+  const button = document.querySelector<HTMLButtonElement>('.popup [aria-label="主题模式：浅色"]')!
+  expect(document.documentElement.dataset.theme).toBe('light')
+  button.click()
+  await nextTick()
+  button.click()
+  await flushPromises()
+  expect(button.getAttribute('aria-label')).toBe('主题模式：深色')
+  expect(document.documentElement.dataset.theme).toBe('dark')
+})
 
 it('九路上限、双路重叠与数量切换不重建画布', async () => {
   const { ui, add, click, session } = workspace()

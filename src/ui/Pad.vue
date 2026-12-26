@@ -55,8 +55,8 @@ onBeforeUnmount(end)
 
 <style scoped>
 .pad-row { display: flex; align-items: center; gap: .85rem; padding: .35rem .55rem }
-.pad { width: 2.25rem; height: 2.25rem; border-radius: 50%; border: 1px solid var(--line); background: #12161c; touch-action: none; cursor: move }
-.pad span { width: 45%; height: 45%; border-radius: 50%; background: #c5d1dc }
+.pad { width: 2.25rem; height: 2.25rem; border-radius: 50%; border: 1px solid var(--line); background: var(--pad); touch-action: none; cursor: move }
+.pad span { width: 45%; height: 45%; border-radius: 50%; background: var(--handle) }
 .pad:active span { background: var(--accent) }
 input { flex: 1; min-width: 0 }
 </style>

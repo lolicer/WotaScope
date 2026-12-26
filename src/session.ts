@@ -4,6 +4,7 @@ import { Timeline, type Track } from './core/timeline'
 import { Analyzer } from './core/analyzer'
 import { Mixer } from './core/audio'
 import { openMedia, type LocalFile, type Media } from './media'
+import { usePreference } from './settings'
 
 export type { Track }
 export interface Session {
@@ -43,8 +44,9 @@ interface Runtime {
 
 const clamp = (n: number) => Math.max(0, Math.min(n, 1))
 
-export function useSession(): Session {
+export function useSession(autoMatchBpm = true): Session {
   const clock = reactive(new Timeline())
+  clock.autoMatchBpm = autoMatchBpm
   const ui = reactive({ busy: false, volume: 1, muted: false })
   // Raw frames, DOM references and decoder state stay outside Vue reactivity.
   const runtimes = new Map<string, Runtime>()
@@ -54,9 +56,6 @@ export function useSession(): Session {
   let raf = 0
   let generation = 0
   let steps = Promise.resolve()
-  let settingsRevision = 0
-  let savedAutoMatch = clock.autoMatchBpm
-  let settingWrites = Promise.resolve()
   let disposed = false
 
   function applyVolume() {
@@ -190,16 +189,6 @@ export function useSession(): Session {
       failed(track, error)
     }
   }
-
-  settingWrites = invoke<{ autoMatchBpm: boolean }>('get_settings')
-    .then((settings) => {
-      savedAutoMatch = settings.autoMatchBpm
-      if (!disposed && settingsRevision === 0)
-        adjust(() => {
-          clock.autoMatchBpm = settings.autoMatchBpm
-        })
-    })
-    .catch(console.warn)
 
   onBeforeUnmount(() => {
     disposed = true
@@ -354,23 +343,10 @@ export function useSession(): Session {
         clock.masterId = id
       })
     },
-    setAutoMatch(enabled) {
-      const rev = ++settingsRevision
-      adjust(() => {
-        clock.autoMatchBpm = enabled
-      })
-      settingWrites = settingWrites
-        .then(async () => {
-          await invoke('set_auto_match_bpm', { enabled })
-          savedAutoMatch = enabled
-        })
-        .catch((error) => {
-          console.error('设置保存失败', error)
-          if (!disposed && settingsRevision === rev)
-            adjust(() => {
-              clock.autoMatchBpm = savedAutoMatch
-            })
-        })
-    },
+    setAutoMatch: usePreference(
+      autoMatchBpm,
+      enabled => adjust(() => { clock.autoMatchBpm = enabled }),
+      enabled => invoke('set_auto_match_bpm', { enabled }),
+    ),
   }
 }

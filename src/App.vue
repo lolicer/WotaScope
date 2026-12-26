@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue'
+import { useTheme, type Preferences } from './settings'
 import { useSession } from './session'
 import { grid, newView, type View } from './ui/workspace'
 import AppHeader from './ui/AppHeader.vue'
@@ -7,7 +8,9 @@ import VideoTile from './ui/VideoTile.vue'
 import TransportBar from './ui/TransportBar.vue'
 import './ui/theme.css'
 
-const session = useSession()
+const settings = withDefaults(defineProps<Partial<Preferences>>(), { themeMode: 'system', autoMatchBpm: true })
+const session = useSession(settings.autoMatchBpm)
+const theme = useTheme(settings.themeMode)
 const overlap = ref(false)
 const views = reactive(new Map<string, View>())
 const identifiers = computed(() => session.tracks.map(t => t.id))
@@ -22,7 +25,7 @@ const layout = computed(() => grid(session.tracks.length, overlap.value))
 </script>
 
 <template>
-  <AppHeader :session="session" :views="projections" v-model:overlap="overlap" />
+  <AppHeader :session="session" :views="projections" v-model:overlap="overlap" v-model:theme-mode="theme" />
   <main v-if="session.tracks.length" class="grid" :class="{ overlay: overlap }"
         :style="{ '--columns': layout.columns * 2, '--rows': layout.rows }">
     <VideoTile v-for="(track, index) in session.tracks" :key="track.id"
@@ -48,6 +51,9 @@ const layout = computed(() => grid(session.tracks.length, overlap.value))
 
 <style scoped>
 .grid {
+  /* 视频衬底与直接覆盖画面的标记保持相同对比度，避免改变双路透明叠加的底色。 */
+  --video-accent: #52dae3;
+  --video-secondary: #a3adbc;
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   grid-template-rows: repeat(var(--rows), minmax(0, 1fr));
@@ -58,14 +64,14 @@ const layout = computed(() => grid(session.tracks.length, overlap.value))
 .empty {
   display: grid;
   place-items: center;
-  background: radial-gradient(ellipse at center, #19232c66, transparent 66%), #0e1117;
+  background: radial-gradient(ellipse at center, var(--glow), transparent 66%), var(--canvas);
   position: relative;
 }
 .empty::before {
   content: '';
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(circle, #63768742 .85px, transparent 1px);
+  background-image: radial-gradient(circle, var(--dots) .85px, transparent 1px);
   background-size: 1.4rem 1.4rem;
   background-position: center;
   mask-image: radial-gradient(ellipse at center, #000 0%, transparent 78%);
@@ -75,13 +81,13 @@ const layout = computed(() => grid(session.tracks.length, overlap.value))
   width: clamp(5.5rem, 17vmin, 10rem);
   aspect-ratio: 1;
   padding: 0;
-  color: #53d2db;
-  background: radial-gradient(circle, #161f29 40%, transparent 72%);
+  color: var(--open-fg);
+  background: radial-gradient(circle, var(--open-bg) 40%, transparent 72%);
   border-radius: 18%;
   transition: transform .2s, color .2s;
 }
 .open-file svg { width: 100%; height: 100% }
-.open-file .film { color: #8899ac; transition: color .2s }
-.open-file:hover { color: #91fbff; transform: translateY(-2px) }
-.open-file:hover .film { color: #d1e5f8 }
+.open-file .film { color: var(--film); transition: color .2s }
+.open-file:hover { color: var(--open-hover); transform: translateY(-2px) }
+.open-file:hover .film { color: var(--film-hover) }
 </style>

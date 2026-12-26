@@ -78,10 +78,10 @@ footer > :deep(button) svg { width: .85em; color: var(--secondary) }
   width: calc(var(--unit) * 1.28);
   height: calc(var(--unit) * 1.28);
   border-radius: 50%;
-  color: #122633;
+  color: var(--on-accent);
   background: var(--accent);
 }
-footer .play:hover:not(:disabled) { background: #8eeef3; color: #122633 }
+footer .play:hover:not(:disabled) { background: var(--accent-hover); color: var(--on-accent) }
 footer .play:disabled { color: #17202c; background: #91a3b6; opacity: .78 }
 .play .lucide-play { transform: translateX(5%) }
 .skip { position: relative }

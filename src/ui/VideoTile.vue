@@ -93,10 +93,10 @@ article::after {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  border: 1px solid var(--line);
+  border: 1px solid #ffffff1f;
   border-radius: .34rem;
 }
-article.selected::after { border-color: var(--accent) }
+article.selected::after { border-color: var(--video-accent) }
 .surface {
   position: absolute;
   inset: 0;
@@ -113,7 +113,7 @@ canvas {
   height: min(100cqh, calc(100cqw / var(--ratio)));
   pointer-events: none;
 }
-.status { position: absolute; width: 2rem; height: 2rem; color: var(--secondary) }
+.status { position: absolute; width: 2rem; height: 2rem; color: var(--video-secondary) }
 .loading { animation: spin 1.25s linear infinite }
 @keyframes spin { to { transform: rotate(360deg) } }
 .tools, .tempo, .progress { position: absolute; z-index: 2; pointer-events: auto }
@@ -124,12 +124,14 @@ canvas {
   transition: opacity .12s;
 }
 .tools .checked { color: var(--accent) }
-.tools .remove:hover { background: #b82d3e }
+.tools .remove:hover { background: #b82d3e; color: white }
 article:hover .tools, .tools:focus-within, .tools:has([aria-expanded=true]) { opacity: 1 }
 button.setting-row { width: 100% }
 .setting-row input { width: 6rem }
 .tempo { right: var(--inset); bottom: calc(var(--inset) + var(--progress)) }
 .progress {
+  --accent: var(--video-accent);
+  --secondary: var(--video-secondary);
   width: calc(100% - 2 * var(--inset));
   bottom: 0;
   left: var(--inset);

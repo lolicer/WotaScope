@@ -2,7 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow, LogicalSize } from '@tauri-apps/api/window'
-import { Copy, FolderPlus, Layers2, Minus, Settings2, Square, X } from 'lucide-vue-next'
+import { Copy, FolderPlus, Layers2, Minus, Monitor, Moon, Settings2, Square, Sun, X } from 'lucide-vue-next'
+import type { ThemeMode } from '../settings'
 import type { Session } from '../session'
 import type { View } from './workspace'
 import Popover from './Popover.vue'
@@ -10,6 +11,13 @@ import Pad from './Pad.vue'
 
 const props = defineProps<{ session: Session; views: View[] }>()
 const overlap = defineModel<boolean>('overlap', { required: true })
+const themeMode = defineModel<ThemeMode>('themeMode', { required: true })
+const themes = {
+  system: { label: '系统', icon: Monitor, next: 'light' },
+  light: { label: '浅色', icon: Sun, next: 'dark' },
+  dark: { label: '深色', icon: Moon, next: 'system' },
+} as const
+const theme = computed(() => themes[themeMode.value])
 const canOverlap = computed(() => props.views.length === 2)
 const maximized = ref(false)
 const menus = ref<HTMLElement>()
@@ -66,6 +74,11 @@ onBeforeUnmount(() => {
       </button>
       <Popover label="设置">
         <template #button><Settings2 />设置</template>
+        <button class="setting-row theme" :aria-label="`主题模式：${theme.label}`" :title="theme.label"
+                @click="themeMode = theme.next">
+          主题模式
+          <component :is="theme.icon" aria-hidden="true" />
+        </button>
         <div class="setting-row">
           自动匹配 BPM
           <button role="switch" class="switch" aria-label="自动匹配 BPM" :aria-checked="session.autoMatchBpm"
@@ -123,6 +136,8 @@ nav :deep(svg.lucide) { color: currentColor; width: var(--icon) }
 .window button svg { width: .98rem; height: .98rem }
 .window button:nth-child(2) svg { width: .8rem; height: .8rem }
 .window .close:hover { color: white; background: #c42b37 }
+.theme { width: 100% }
+.theme svg { color: var(--accent); margin-inline: calc((var(--switch-width) - var(--icon)) / 2) }
 .pads { border-top: 1px solid var(--line); padding-top: .3rem; width: min(14rem, 75vw) }
 @container app (width < 33rem) {
   nav :deep(svg.lucide) { display: none }

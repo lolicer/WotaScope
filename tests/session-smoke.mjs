@@ -77,6 +77,32 @@ try {
   }
   await page.goto(server.resolvedUrls.local[0])
   await button('添加视频').waitFor()
+  await button('设置').click()
+  const colors = () => page.evaluate(() => ['header', '.empty', 'footer', '.popup'].map(
+    selector => getComputedStyle(document.querySelector(selector)).backgroundColor,
+  ))
+  const prefer = async (colorScheme) => {
+    await page.emulateMedia({ colorScheme })
+    await page.waitForFunction(
+      scheme => getComputedStyle(document.documentElement).colorScheme === scheme, colorScheme,
+    )
+    return colors()
+  }
+  const light = await prefer('light')
+  const dark = await prefer('dark')
+  assert(light.every((color, i) => color !== dark[i]))
+  await button('主题模式：系统').click()
+  assert.deepEqual(await colors(), light)
+  await button('主题模式：浅色').click()
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.setViewportSize({ width: 416, height: 304 })
+  await button('主题模式：深色').locator('.lucide-moon').waitFor()
+  assert.deepEqual(await colors(), dark)
+  await page.screenshot({ path: 'tests/.generated/theme-small.png' })
+  await button('主题模式：深色').click()
+  assert.deepEqual(await colors(), light)
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1040, height: 640 })
   await page.screenshot({ path: 'tests/.generated/home.png' })
   await add(['节拍 80', 'beat190'])
   await page.waitForFunction(() =>
