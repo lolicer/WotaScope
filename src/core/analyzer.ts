@@ -1,4 +1,4 @@
-import { chooseTempo, windows, type Estimate } from './tempo'
+import { chooseTempo, windows } from './tempo'
 
 interface AudioSource {
   durationUs: number
@@ -6,7 +6,7 @@ interface AudioSource {
 }
 
 function readTempo(worker: Worker, channels: Float32Array[], sampleRate: number, signal: AbortSignal) {
-  return new Promise<Estimate | null>((resolve, reject) => {
+  return new Promise<{ bpm: number | null } | null>((resolve, reject) => {
     const abort = () => resolve(null)
     signal.addEventListener('abort', abort, { once: true })
     worker.onmessage = ({ data }) => {
@@ -33,7 +33,7 @@ export class Analyzer {
       .then(async () => {
         if (signal.aborted || media.durationUs < 4e6) return
         const worker = new Worker(new URL('./tempo.worker.ts', import.meta.url), { type: 'module' })
-        const results: Estimate[] = []
+        const results: (number | null)[] = []
         try {
           for (const [start, end] of windows(media.durationUs)) {
             if (signal.aborted) return
@@ -41,7 +41,7 @@ export class Analyzer {
             if (signal.aborted) return
             if (!pcm) continue
             const reading = await readTempo(worker, pcm.channels, pcm.sampleRate, signal)
-            if (reading) results.push(reading)
+            if (reading) results.push(reading.bpm)
           }
           const bpm = chooseTempo(results)
           if (bpm && !signal.aborted) receive(bpm)

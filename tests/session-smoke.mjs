@@ -134,7 +134,9 @@ try {
   assert(Math.abs(parseFloat(detected[0]) - 160) < 1)
   assert(Math.abs(parseFloat(detected[1]) - 190) < 1)
   await edit(0, 80)
-  await edit(1, 190)
+  // 自动值可能刚好显示为 190。输入等价的 95，确保实际提交精确的手动值。
+  await edit(1, 95)
+  assert.deepEqual(await button('修改 BPM').allTextContents(), ['160 BPM', '190 BPM'])
   await page.screenshot({ path: 'tests/.generated/pair.png' })
   await button('下一帧').evaluate((btn) => {
     for (let i = 0; i < 30; i++) btn.click()

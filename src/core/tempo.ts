@@ -11,15 +11,39 @@ export function correction(master: number | null, local: number | null, enabled:
   return enabled && m && s ? m / s : 1
 }
 
-export type Estimate = { bpmExact: number; confidence: number | null }
+type Reading = { bpmExact: number; confidence: number | null }
+export type Estimate = Reading & { halves?: [Reading | null, Reading | null] }
+
+export function needsConfirmation(reading: Reading) {
+  const bpm = normalizeBpm(reading.bpmExact)
+  const confidence = reading.confidence ?? 0
+  if (!bpm || confidence < 0.4) return false
+  // 折算边界附近很小的估计误差也可能导致接近两倍的速度差。
+  const nearBoundary = bpm < 120 * 1.0025 || bpm > 240 * 0.9975
+  return confidence < 0.55 || (nearBoundary && confidence < 0.8)
+}
+
+export function acceptedTempo(estimate: Estimate) {
+  const bpm = normalizeBpm(estimate.bpmExact)
+  const confidence = estimate.confidence ?? 0
+  if (!bpm || !Number.isFinite(confidence) || confidence < 0.4) return null
+  if (!needsConfirmation(estimate)) return bpm
+  if (!estimate.halves) return null
+  const values = [bpm]
+  for (const part of estimate.halves) {
+    if (!part || !Number.isFinite(part.confidence) || (part.confidence ?? 0) < 0.25) return null
+    const value = normalizeBpm(part.bpmExact)
+    if (!value) return null
+    values.push(value)
+  }
+  values.sort((a, b) => a - b)
+  // 以最终会参与校速的值比较，跨 120/240 边界时不可互相佐证。
+  return values[2] / values[0] <= 1.01 ? values[1] : null
+}
 
 // 在对数轴上比较倍频等价的窗口，避免 119.99 和 120 被当成两种节奏。
-export function chooseTempo(estimates: Estimate[]) {
-  const bpm: number[] = []
-  for (const estimate of estimates) {
-    const n = normalizeBpm(estimate.bpmExact)
-    if (n && (estimate.confidence == null || estimate.confidence >= 0.55)) bpm.push(n)
-  }
+export function chooseTempo(estimates: (number | null)[]) {
+  const bpm = estimates.map(normalizeBpm).filter((n) => n !== null)
   const groups = bpm.map((pivot) =>
     bpm
       .map((n) => n * 2 ** Math.round(Math.log2(pivot / n)))
