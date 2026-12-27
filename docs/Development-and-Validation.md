@@ -342,9 +342,11 @@
 
 ### 3.1 选型
 
+**当前实现**　[两种方案实测](./stages/S6-tempo-comparison.md)对比了增强后的 realtime-bpm-analyzer 与 stratum-dsp 2.2.0。产品沿用前者，后者仅供离线对照。下文保留首轮调研和原始库输出。
+
 优先验证 [realtime-bpm-analyzer 6.3.1](https://www.npmjs.com/package/realtime-bpm-analyzer/v/6.3.1)（Apache-2.0）。它提供浏览器离线入口 `analyzeFullBuffer` 和 Node 的 `analyzeChannelData`，可以用相同 PCM 做对照。保留 `bpmExact`、`bpm`、`candidates`、`confidence`。库默认输出范围为 90～180，产品范围为 `[120, 240)`，在适配层统一折算。自定义检测范围会让该版本置信度变为 `null`，不能将其解释为零或满分。
 
-备选 [web-audio-beat-detector](https://github.com/chrisguttandin/web-audio-beat-detector)（MIT）。`analyze` 接收 AudioBuffer，`guess` 可给出估计速度和首拍偏移。首拍偏移不能单独证明两段录像处于同一小节。两库应在 A2 上比较半拍误差、噪声、耗时、内存与打包兼容性，确认后只保留所需依赖。
+早期备选 [web-audio-beat-detector](https://github.com/chrisguttandin/web-audio-beat-detector)（MIT）。`analyze` 接收 AudioBuffer，`guess` 可给出估计速度和首拍偏移。首拍偏移不能单独证明两段录像处于同一小节。本轮未测试此备选库。
 
 用户提供的 [Vocal Remover BPM Finder](https://vocalremover.org/zh/key-bpm-finder) 作为功能参考。调研请求收到 HTTP 403，未验证其算法和接口，未上传素材。实现不依赖该站点，也无需先分离人声。
 
