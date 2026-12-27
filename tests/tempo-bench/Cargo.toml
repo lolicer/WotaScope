@@ -1,0 +1,9 @@
+[package]
+name = "tempo-bench"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+stratum-dsp = "=2.2.0"
+windows-sys = { version = "0.61", features = ["Win32_System_ProcessStatus", "Win32_System_Threading"] }
